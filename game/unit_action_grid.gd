@@ -1,6 +1,7 @@
 extends Control
 ## Settings page: faction tabs and a unit list on the left, action previews on the right.
 ## The selected unit's cells fill that remaining pane. Each cell loops the real clip. Drag to orbit.
+## Wheel, pinch, and drag never zoom a cell or its 3D viewport.
 
 const Actions = preload("res://game/unit_actions.gd")
 const Forms = preload("res://game/unit_meshes.gd")
@@ -16,8 +17,6 @@ const LIST_MAX_W: float = 248.0
 const CELL_SCALE: float = 0.75
 const MESH_SCALE: float = 0.75
 const FRAME_PULL: float = 1.25
-const ZOOM_MIN: float = 0.55
-const ZOOM_MAX: float = 2.4
 const FACTION_H: float = 68.0
 const SCROLL_BAR_H: float = 16.0
 
@@ -93,6 +92,9 @@ func _notification(what: int) -> void:
 		_layout_rows()
 
 func _on_scroll_input(event: InputEvent) -> void:
+	if event is InputEventMagnifyGesture:
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		call_deferred("_fill_visible")
 
@@ -387,6 +389,7 @@ func _place_cells() -> void:
 		cell.position = Vector2(4.0 + float(i) * (cell_w + gap), y_off)
 		cell.size = Vector2(cell_w, cell_h)
 		cell.custom_minimum_size = Vector2(cell_w, cell_h)
+		cell.scale = Vector2.ONE
 		var caption: Label = cell.get_node_or_null("ActionLabel") as Label
 		if caption != null:
 			caption.position = Vector2(4, cell_h - cap_h - 2.0)
@@ -506,12 +509,12 @@ func _refresh_preview(body: MeshInstance3D) -> void:
 	_pose(unit)
 
 func _on_cell_input(event: InputEvent, cell: Panel) -> void:
+	if event is InputEventMagnifyGesture:
+		cell.get_viewport().set_input_as_handled()
+		return
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	if button != null:
 		if button.button_index == MOUSE_BUTTON_WHEEL_UP or button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			if button.pressed:
-				_zoom(cell, 0.9 if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1)
-			cell.get_viewport().set_input_as_handled()
 			return
 		if button.button_index == MOUSE_BUTTON_LEFT:
 			cell.set_meta("orbit_drag", button.pressed)
@@ -521,17 +524,6 @@ func _on_cell_input(event: InputEvent, cell: Panel) -> void:
 	if motion != null and bool(cell.get_meta("orbit_drag", false)):
 		_orbit(cell, motion.relative)
 		cell.get_viewport().set_input_as_handled()
-
-## Wheel up dollies in. Wheel down dollies out. The mesh scale stays put so zoom is not a fake crop.
-func _zoom(cell: Control, factor: float) -> void:
-	var cam: Camera3D = cell.find_child("PreviewCamera", true, false) as Camera3D
-	var body: MeshInstance3D = cell.find_child("Body", true, false) as MeshInstance3D
-	if cam == null:
-		return
-	var k: float = clampf(float(cam.get_meta("preview_zoom", 1.0)) * factor, ZOOM_MIN, ZOOM_MAX)
-	cam.set_meta("preview_zoom", k)
-	if body != null:
-		_frame(cam, body)
 
 ## Drag delta in pixels. Yaw and pitch stay on this cell's pivot, and the clip keeps looping.
 func _orbit(cell: Control, delta: Vector2) -> void:
@@ -671,8 +663,7 @@ func _frame(cam: Camera3D, body: MeshInstance3D) -> void:
 		unit.position = -center
 		center = pivot.position
 	var span: float = maxf(box.size.length(), 1.2)
-	var zoom_k: float = clampf(float(cam.get_meta("preview_zoom", 1.0)), ZOOM_MIN, ZOOM_MAX)
-	var eye: Vector3 = center + Vector3(span * 0.14, span * 0.22, -span * 1.05) * FRAME_PULL * zoom_k
+	var eye: Vector3 = center + Vector3(span * 0.14, span * 0.22, -span * 1.05) * FRAME_PULL
 	cam.name = "PreviewCamera"
 	cam.fov = 48.0
 	cam.look_at_from_position(eye, center)

@@ -8539,15 +8539,26 @@ func test_unit_actions() -> void:
 	var mesh_scaled: bool = pivot != null and absf(pivot.scale.y - 0.75) < 0.02
 	check(body != null and body.get_node_or_null("Model") != null and str(body.get_meta("model", "")) != "" and port != null and port.size.x >= 150 and port.size.y >= 110 and port.scaling_3d_scale >= 0.99 and idle_player != null and idle_player.is_playing() and idle_player.speed_scale < 0.8 and move_player != null and move_player.is_playing() and move_player.speed_scale > 0.5 and die_unit != null and str(die_unit.get_meta("preview_pose", "")) == "die" and die_player != null and die_player.is_playing() and scroll != null and list_scroll != null and side_by_side and cell_band and mesh_scaled and cam != null and cam.position.z < 0.0 and absf(yaw_after - yaw_before) > 0.2, "the list sits beside 25-percent-smaller action cells that face the camera, orbit, and loop each clip")
 	var dist_before: float = cam.global_position.distance_to(pivot.global_position) if cam != null and pivot != null else 0.0
+	var cell_size_before: Vector2 = idle_ctrl.size if idle_ctrl != null else Vector2.ZERO
+	var view_box: Control = idle_cell.find_child("ActionView", true, false) as Control if idle_cell != null else null
+	var box_size_before: Vector2 = view_box.size if view_box != null else Vector2.ZERO
 	if grid != null and idle_cell != null:
-		grid.call("_zoom", idle_cell, 1.2)
+		var wheel_up: InputEventMouseButton = InputEventMouseButton.new()
+		wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
+		wheel_up.pressed = true
+		grid.call("_on_cell_input", wheel_up, idle_cell)
+		var wheel_down: InputEventMouseButton = InputEventMouseButton.new()
+		wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel_down.pressed = true
+		grid.call("_on_cell_input", wheel_down, idle_cell)
+		var pinch: InputEventMagnifyGesture = InputEventMagnifyGesture.new()
+		pinch.factor = 1.4
+		grid.call("_on_cell_input", pinch, idle_cell)
 	var dist_after: float = cam.global_position.distance_to(pivot.global_position) if cam != null and pivot != null else 0.0
-	var zoomed_out: bool = dist_after > dist_before * 1.08
-	if grid != null and idle_cell != null:
-		grid.call("_zoom", idle_cell, 0.9)
-	var dist_in: float = cam.global_position.distance_to(pivot.global_position) if cam != null and pivot != null else 0.0
-	var zoomed_in: bool = dist_in < dist_after * 0.97
-	check(zoomed_out and zoomed_in, "wheel zoom dollies the preview camera out and back in")
+	var cell_locked: bool = idle_ctrl != null and idle_ctrl.size.is_equal_approx(cell_size_before)
+	var box_locked: bool = view_box != null and view_box.size.is_equal_approx(box_size_before)
+	var cam_locked: bool = absf(dist_after - dist_before) < 0.01
+	check(grid != null and not grid.has_method("_zoom") and cam_locked and cell_locked and box_locked, "wheel and pinch do not zoom a Units preview cell or its camera")
 	var panel: Control = boot.find_child("SettingsPanel", true, false) as Control
 	var blurb: Control = boot.find_child("SettingsBlurb", true, false) as Control
 	var grid_ctrl: Control = grid as Control
@@ -8555,7 +8566,6 @@ func test_unit_actions() -> void:
 	var restore_btn: Control = boot.find_child("SettingsRestore", true, false) as Control
 	var back_btn: Control = boot.find_child("SettingsClose", true, false) as Control
 	var caption: Control = idle_cell.find_child("ActionLabel", true, false) as Control if idle_cell != null else null
-	var view_box: Control = idle_cell.find_child("ActionView", true, false) as Control if idle_cell != null else null
 	var pose_note: Control = secondary_cell.find_child("PoseNote", true, false) as Control if secondary_cell != null else null
 	var secondary_caption: Control = secondary_cell.find_child("ActionLabel", true, false) as Control if secondary_cell != null else null
 	var faction_clear: bool = faction_row != null and scroll != null and faction_row.global_position.x + faction_row.size.x <= scroll.global_position.x + 2.0
