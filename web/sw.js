@@ -1,4 +1,4 @@
-const CACHE = "shattered-monsoon-v10";
+const CACHE = "shattered-monsoon-v11";
 
 // The page, the engine, and the pack. Missing files are skipped so one
 // absent icon does not abort install.
